@@ -1,0 +1,153 @@
+<palette:EntityPaletteWindow
+    xmlns="https://spacestation14.io"
+    xmlns:palette="clr-namespace:Content.Client.UserInterface.Systems.MappingPalette.EntityPalette.Windows"
+    xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+    Title="{Loc entity-palette-window-title}"
+    SetSize="520 400"
+    MinSize="350 200">
+
+    <BoxContainer Orientation="Horizontal"
+                  SeparationOverride="5"
+                  HorizontalExpand="True"
+                  VerticalExpand="True">
+
+        <!-- Palette sidebar -->
+        <BoxContainer Name="PaletteSidebar"
+                      Orientation="Vertical"
+                      MinWidth="165"
+                      MaxWidth="165"
+                      VerticalExpand="True"
+                      SeparationOverride="5">
+
+            <Label Text="{Loc entity-palette-list-title}"/>
+
+            <ScrollContainer Name="PaletteScrollContainer"
+                             VerticalExpand="True"
+                             HScrollEnabled="False">
+                <BoxContainer Name="PaletteList"
+                              Orientation="Vertical"
+                              HorizontalExpand="True"
+                              RectClipContent="True"
+                              SeparationOverride="2"/>
+            </ScrollContainer>
+
+            <!-- Palette management -->
+            <BoxContainer Orientation="Horizontal">
+                <Button Name="CreatePaletteButton"
+                        Text="+"
+                        ToolTip="{Loc entity-palette-create}"/>
+
+                <Button Name="RenamePaletteButton"
+                        Text="{Loc entity-palette-rename}"
+                        HorizontalExpand="True"
+                        Disabled="True"/>
+
+                <Button Name="DeletePaletteButton"
+                        Access="Public"
+                        Text="−"
+                        ToolTip="{Loc entity-palette-delete}"
+                        Disabled="True"/>
+            </BoxContainer>
+
+            <!-- Serialization -->
+            <BoxContainer Orientation="Horizontal">
+                <Button Name="ImportButton"
+                        Text="{Loc entity-palette-import}"
+                        HorizontalExpand="True"/>
+
+                <Button Name="ExportButton"
+                        Access="Public"
+                        Text="{Loc entity-palette-export}"
+                        HorizontalExpand="True"
+                        Disabled="True"/>
+            </BoxContainer>
+
+        </BoxContainer>
+
+        <!-- Palette contents -->
+        <BoxContainer Orientation="Vertical"
+                      HorizontalExpand="True"
+                      VerticalExpand="True">
+
+            <!-- Current palette -->
+            <BoxContainer Orientation="Horizontal">
+
+                <Label Name="CurrentPaletteLabel"
+                       HorizontalExpand="True"/>
+            </BoxContainer>
+
+            <!-- Search -->
+            <BoxContainer Orientation="Horizontal">
+                <Button Name="TogglePalettesButton"
+                    Text="◀"
+                    ToggleMode="True"
+                    Pressed="True"
+                    ToolTip="{Loc entity-palette-toggle-sidebar}"/>
+                <LineEdit Name="SearchBar"
+                          Access="Public"
+                          HorizontalExpand="True"
+                          PlaceHolder="{Loc window-search-bar-placeholder}"/>
+
+                <Button Name="ClearButton"
+                        Disabled="True"
+                        Text="{Loc window-clear-button}"/>
+            </BoxContainer>
+
+            <!-- Entity entries -->
+            <controls:VirtualizedList
+                Name="EntryList"
+                VerticalExpand="True"
+                RowHeight="36"
+                RowSpacing="2"
+                Overscan="3"/>
+
+            <!-- Entry management -->
+            <BoxContainer Orientation="Horizontal">
+                <Button Name="AddEntryButton"
+                        Access="Public"
+                        Text="{Loc entity-palette-add}"
+                        HorizontalExpand="True"
+                        ToggleMode="True"
+                        Disabled="True"/>
+
+                <Button Name="PickEntryButton"
+                        Access="Public"
+                        Text="{Loc entity-palette-pick}"
+                        HorizontalExpand="True"
+                        ToggleMode="True"
+                        Disabled="True"/>
+
+                <!-- <Button Name="EditEntryButton"
+                        Access="Public"
+                        Text="{Loc entity-palette-edit}"
+                        HorizontalExpand="True"
+                        Disabled="True"/> -->
+
+                <Button Name="RemoveEntryButton"
+                        Access="Public"
+                        Text="{Loc entity-palette-remove}"
+                        HorizontalExpand="True"
+                        Disabled="True"/>
+            </BoxContainer>
+
+            <!-- Placement controls -->
+            <BoxContainer Orientation="Horizontal">
+                <Button Name="ReplaceButton"
+                        ToggleMode="True"
+                        Text="{Loc entity-spawn-window-replace-button-text}"/>
+
+                <Button Name="EraseButton"
+                        ToggleMode="True"
+                        Text="{Loc window-erase-button-text}"/>
+
+                <OptionButton Name="OverrideMenu"
+                              HorizontalExpand="True"
+                              ToolTip="{Loc entity-spawn-window-override-menu-tooltip}"/>
+            </BoxContainer>
+
+            <Label Name="RotationLabel"
+                   Access="Public"/>
+
+        </BoxContainer>
+    </BoxContainer>
+</palette:EntityPaletteWindow>

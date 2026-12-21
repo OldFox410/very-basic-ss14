@@ -7,6 +7,7 @@
         <Label Text="{Loc sandbox-window-map-editing-label}"/>
         <Button Name="SpawnTilesButton" Access="Public" Text="{Loc sandbox-window-spawn-tiles-button}"/>
         <Button Name="SpawnEntitiesButton" Access="Public" Text="{Loc sandbox-window-spawn-entities-button}"/>
+        <Button Name="EntitiesPaletteButton" Access="Public" Text="{Loc sandbox-window-entities-palette-button}"/>
         <Button Name="SpawnDecalsButton" Access="Public" Text="{Loc sandbox-window-spawn-decals-button}"/>
 
         <Label Text="{Loc sandbox-window-visibility-label}"/>

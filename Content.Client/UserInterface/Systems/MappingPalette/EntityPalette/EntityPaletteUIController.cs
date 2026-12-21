@@ -1,0 +1,373 @@
+using Content.Client.Chemistry.UI;
+using Content.Client.Stylesheets.Palette;
+using Content.Client.UserInterface.Systems.MappingPalette.EntityPalette.Windows;
+using Content.Shared.Weapons.Melee.Events;
+using Robust.Client.Placement;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controllers;
+using Robust.Client.UserInterface.Controls;
+using Robust.Shared.ContentPack;
+using Robust.Shared.Enums;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Manager;
+using Robust.Shared.Serialization.Markdown;
+using Robust.Shared.Utility;
+using System.IO;
+using System.Linq;
+using YamlDotNet.RepresentationModel;
+using static Robust.Client.UserInterface.Controls.LineEdit;
+
+namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
+
+public sealed partial class EntityPaletteUIController : UIController, IOnSystemChanged<PlacementSystem>
+{
+    private EntityPaletteWindow? _window;
+
+    private List<EntityPalette> _palettes = new();
+
+    private EntityPalette? _selectedPalette;
+
+    private ResPath _entityPalettesDir = new("/MappingPalette/EntityPalettes");
+    private ResPath _palettesDir = new("/MappingPalette");
+
+    [UISystemDependency]
+    private PlacementSystem _placement = default!;
+    [Dependency]
+    private ILogManager _logManager = default!;
+    [Dependency]
+    private ISerializationManager _serializationManager = default!;
+    [Dependency]
+    private IResourceManager _resourceManager = default!;
+    [Dependency]
+    private IPrototypeManager _prototype = default!;
+
+    private ISawmill _logger = default!;
+
+    public event Action<EntityPalette>? OnPaletteSelected;
+
+    public override void Initialize()
+    {
+        _logger = _logManager.GetSawmill("entitypaletteuicontroller");
+        LoadPalettes();
+    }
+
+    private void LoadPalettes()
+    {
+        var storage = _resourceManager.UserData;
+
+        if (!storage.Exists(_entityPalettesDir) || !storage.IsDir(_entityPalettesDir))
+            FirstLoadPalettes(storage);
+
+        var entityPalettesDir = storage.OpenSubdirectory(_entityPalettesDir);
+
+        var (files, _) = entityPalettesDir.Find("*.yaml");
+
+        if (files.Count() == 0)
+            FirstLoadPalettes(storage);
+
+        foreach (var file in files)
+        {
+            try
+            {
+                using var stream = entityPalettesDir.Open(file, FileMode.Open, FileAccess.Read, FileShare.None);
+                using StreamReader reader = new(stream);
+
+                YamlStream yaml = new YamlStream();
+                yaml.Load(reader);
+
+                var palette = _serializationManager.Read<EntityPalette>(yaml.Documents[0].RootNode.ToDataNode(), notNullableOverride: true);
+
+                _palettes.Add(palette);
+            }
+            catch (Exception e)
+            {
+                _logger.Error($"Failed to load entity palette from {file}: {e}");
+            }
+        }
+
+        _palettes.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
+    }
+
+    private void FirstLoadPalettes(IWritableDirProvider storage)
+    {
+
+        _palettes.Add(new EntityPalette
+        {
+            Id = Guid.Empty,
+            Name = "Do not mind me",
+            Entries = new()
+            {
+                new() { PrototypeId = "CombatKnife" }
+            }
+        });
+        _palettes.Add(new EntityPalette
+        {
+            Id = Guid.AllBitsSet,
+            Name = "And his ugly brother",
+            Entries = new()
+            {
+                new() { PrototypeId = "MobVulpkanin" },
+                new() { PrototypeId = "WeaponRifleLecter" }
+            }
+        });
+
+        storage.CreateDir(_palettesDir);
+        storage.CreateDir(_entityPalettesDir);
+        // var palettesDir = storage.OpenSubdirectory(_palettesDir);
+        // using var stream = storage.Open(_entityPalettesDir, FileMode.CreateNew);
+
+        // ... load default palettes from the resources
+        // ... write default palettes to the stream
+        // ???
+        // Profit
+    }
+
+    private void UpdateButtonStates()
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        var hasPalette = _selectedPalette != null;
+        var hasEntries = _selectedPalette?.Entries.Count > 0;
+
+        _window.DeletePaletteButton.Disabled = !hasPalette;
+        _window.ExportButton.Disabled = !hasPalette;
+        _window.AddEntryButton.Disabled = !hasPalette;
+        _window.PickEntryButton.Disabled = !hasPalette;
+        _window.RemoveEntryButton.Disabled = !hasPalette || !hasEntries;
+    }
+
+    private void CreatePalette()
+    {
+        throw new NotImplementedException();
+    }
+
+    private void SavePalette(EntityPalette palette)
+    {
+        var storage = _resourceManager.UserData;
+        var entityPalettesDir = storage.OpenSubdirectory(_entityPalettesDir);
+
+
+        try
+        {
+            var rootNode = _serializationManager.WriteValue(palette, notNullableOverride: true).ToYamlNode();
+            var yamlStream = new YamlStream();
+
+            yamlStream.Add(new YamlDocument(rootNode));
+
+            using var stream = entityPalettesDir.Open(new ResPath($"{palette.Id}.yaml"), FileMode.Create, FileAccess.Write, FileShare.None);
+            using StreamWriter writer = new(stream);
+
+            yamlStream.Save(writer, false);
+        }
+        catch (Exception e)
+        {
+            _logger.Error($"Failed to save entity palette {palette.Name} - {palette.Id}: {e}");
+        }
+    }
+
+    private void SelectPalette(EntityPalette palette)
+    {
+        _selectedPalette = palette;
+        _window?.SetEntries(GetPrototypes(_window.SearchBar.Text, palette.Entries));
+        UpdateButtonStates();
+    }
+
+    private void UpdateEntityDirectionLabel()
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        _window.RotationLabel.Text = _placement.Direction.ToString();
+    }
+
+    private void OnDirectionChanged(object? sender, EventArgs e)
+    {
+        UpdateEntityDirectionLabel();
+    }
+
+    private void EnsureWindow()
+    {
+        if (_window is { Disposed: false })
+            return;
+
+        _window = UIManager.CreateWindow<EntityPaletteWindow>();
+
+        _window.OnPaletteSelected += SelectPalette;
+        _window.OnPrototypeToggled += TogglePrototype;
+        _window.OnPrototypeSelected += SelectPrototype;
+        _window.SearchBar.OnTextChanged += OnEntitySearchChanged;
+        _window.AddEntryButton.OnToggled += TogglePrototypeSelection;
+        _window.SetPalettes(_palettes);
+    }
+
+    private void SelectPrototype(EntityPrototype prototype)
+    {
+        var spawnableObject = new PlacementInformation()
+        {
+            PlacementOption = prototype.PlacementMode,
+            EntityType = prototype.ID,
+            Range = 2,
+            IsTile = false
+        };
+
+        _placement.BeginPlacing(spawnableObject);
+    }
+
+    private void TogglePrototype(EntityPrototype prototype, bool selected)
+    {
+        if (_selectedPalette == null)
+            return;
+
+        if (selected)
+            _selectedPalette.Entries.Add(new() { PrototypeId = prototype.ID });
+        else
+            _selectedPalette.Entries.RemoveAll(e => e.PrototypeId == prototype.ID);
+    }
+
+    private void TogglePrototypeSelection(BaseButton.ButtonToggledEventArgs args)
+    {
+        UpdatePrototypeMenu();
+    }
+
+    private void OnEntitySearchChanged(LineEditEventArgs args)
+    {
+        _placement.Clear();
+
+        UpdatePrototypeMenu();
+    }
+
+    private void UpdatePrototypeMenu()
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        if (_selectedPalette is not { } palette)
+            return;
+
+        if (_window.AddEntryButton.Pressed)
+        {
+            _window?.SetPrototypes(
+                GetPrototypes(_window.SearchBar.Text)
+                    .Select(c => c.Prototype),
+                palette.Entries
+                    .Select(e => e.PrototypeId));
+        }
+        else
+        {
+            _window?.SetEntries(GetPrototypes(_window.SearchBar.Text, palette.Entries));
+        }
+
+        UpdateButtonStates();
+    }
+
+    private List<PrototypeWithModifiers> GetPrototypes(string? search = null, List<EntityPaletteEntry>? entries = null)
+    {
+        var result = new List<PrototypeWithModifiers>();
+
+        foreach (var prototype in _prototype.EnumeratePrototypes<EntityPrototype>())
+        {
+            if (prototype.Abstract)
+                continue;
+
+            if (prototype.HideSpawnMenu)
+                continue;
+
+            if (search is not null && !DoesEntityMatchSearch(prototype, search))
+                continue;
+
+            if (entries is not null && !entries.Select(e => e.PrototypeId).Contains(prototype.ID))
+                continue;
+
+            result.Add(new(prototype));
+        }
+
+        result.Sort((a, b) =>
+        {
+            var namesComparation = string.Compare(a.Prototype.Name, b.Prototype.Name, StringComparison.Ordinal);
+            if (namesComparation == 0)
+                return string.Compare(a.Prototype.EditorSuffix, b.Prototype.EditorSuffix, StringComparison.Ordinal);
+            return namesComparation;
+        });
+
+        return result;
+    }
+
+    private static bool DoesEntityMatchSearch(EntityPrototype prototype, string searchStr)
+    {
+        if (string.IsNullOrEmpty(searchStr))
+            return true;
+
+        if (prototype.ID.Contains(searchStr, StringComparison.InvariantCultureIgnoreCase))
+            return true;
+
+        if (prototype.EditorSuffix != null &&
+            prototype.EditorSuffix.Contains(searchStr, StringComparison.InvariantCultureIgnoreCase))
+            return true;
+
+        if (string.IsNullOrEmpty(prototype.Name))
+            return false;
+
+        if (prototype.Name.Contains(searchStr, StringComparison.InvariantCultureIgnoreCase))
+            return true;
+
+        return false;
+    }
+
+    public void ToggleWindow()
+    {
+        EnsureWindow();
+
+        if (_window!.IsOpen)
+        {
+            _window.Close();
+        }
+        else
+        {
+            _window.Open();
+            UpdateEntityDirectionLabel();
+        }
+    }
+
+    public void OnSystemLoaded(PlacementSystem system)
+    {
+        system.DirectionChanged += OnDirectionChanged;
+    }
+
+    public void OnSystemUnloaded(PlacementSystem system)
+    {
+        system.DirectionChanged -= OnDirectionChanged;
+    }
+}
+
+[DataDefinition]
+public sealed partial class EntityPalette
+{
+    [DataField("id", required: true)]
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    [DataField("name", required: true)]
+    public string Name { get; set; } = string.Empty;
+
+    [DataField("Entries", required: true)]
+    public List<EntityPaletteEntry> Entries { get; set; } = new();
+}
+
+[DataDefinition]
+public sealed partial class EntityPaletteEntry
+{
+    [DataField("prototypeId", required: true)]
+    public EntProtoId PrototypeId { get; set; }
+}
+
+public sealed partial class PrototypeWithModifiers
+{
+    public PrototypeWithModifiers(EntityPrototype prototype)
+    {
+        Prototype = prototype;
+    }
+
+    public EntityPrototype Prototype { get; init; }
+
+    // Modifiers
+}
