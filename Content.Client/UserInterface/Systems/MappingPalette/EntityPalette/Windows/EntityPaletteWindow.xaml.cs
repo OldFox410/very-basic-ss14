@@ -16,9 +16,11 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
     [Dependency] private ILocalizationManager _loc = default!;
 
     public event Action<EntityPalette>? OnPaletteSelected;
-
     public event Action<EntityPrototype, bool>? OnPrototypeToggled;
     public event Action<EntityPrototype>? OnPrototypeSelected;
+    public event Action? OnPrototypeDeselected;
+
+    public EntitySpawnButton? SelectedEntryButton { get; set; }
 
     public EntityPaletteWindow()
     {
@@ -31,7 +33,7 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
         };
     }
 
-    public void SetPalettes(IEnumerable<EntityPalette> palettes)
+    public void SetPalettes(IEnumerable<EntityPalette> palettes, EntityPalette? selected = null)
     {
         PaletteList.RemoveAllChildren();
         var group = new ButtonGroup();
@@ -46,6 +48,9 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
                 HorizontalExpand = true
             };
 
+            if (selected != null && palette.Id == selected.Id)
+                button.Pressed = true;
+
             button.OnPressed += _ =>
             {
                 OnPaletteSelected?.Invoke(palette);
@@ -57,17 +62,20 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
 
     public void SetEntries(IEnumerable<PrototypeWithModifiers> containers)
     {
-        var group = new ButtonGroup();
-
         EntryList.SetItems(containers, container =>
         {
             var prototype = container.Prototype;
             var button = CreatePrototypeButton(prototype);
 
-            button.ActualButton.Group = group;
             button.ActualButton.OnPressed += _ =>
             {
-                OnPrototypeSelected?.Invoke(prototype);
+                if (SelectedEntryButton != null)
+                    SelectedEntryButton.ActualButton.Pressed = false;
+                if (SelectedEntryButton != button)
+                    OnPrototypeSelected?.Invoke(prototype);
+                else
+                    OnPrototypeDeselected?.Invoke();
+                SelectedEntryButton = button;
             };
 
             return button;
@@ -123,5 +131,10 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
         rect.SetPrototype(prototype.ID);
 
         return button;
+    }
+
+    public void ClearProtottypesMenu()
+    {
+        EntryList.ClearItems();
     }
 }

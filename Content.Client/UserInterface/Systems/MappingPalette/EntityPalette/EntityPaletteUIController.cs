@@ -1,11 +1,13 @@
 using Content.Client.Chemistry.UI;
 using Content.Client.Stylesheets.Palette;
+using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.MappingPalette.EntityPalette.Windows;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Client.Placement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
+using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Enums;
 using Robust.Shared.Prototypes;
@@ -15,6 +17,7 @@ using Robust.Shared.Utility;
 using System.IO;
 using System.Linq;
 using YamlDotNet.RepresentationModel;
+using static Robust.Client.UserInterface.Controls.BaseButton;
 using static Robust.Client.UserInterface.Controls.LineEdit;
 
 namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
@@ -26,6 +29,8 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
     private List<EntityPalette> _palettes = new();
 
     private EntityPalette? _selectedPalette;
+
+    [Dependency] private ILocalizationManager _loc = default!;
 
     private ResPath _entityPalettesDir = new("/MappingPalette/EntityPalettes");
     private ResPath _palettesDir = new("/MappingPalette");
@@ -90,27 +95,6 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
 
     private void FirstLoadPalettes(IWritableDirProvider storage)
     {
-
-        _palettes.Add(new EntityPalette
-        {
-            Id = Guid.Empty,
-            Name = "Do not mind me",
-            Entries = new()
-            {
-                new() { PrototypeId = "CombatKnife" }
-            }
-        });
-        _palettes.Add(new EntityPalette
-        {
-            Id = Guid.AllBitsSet,
-            Name = "And his ugly brother",
-            Entries = new()
-            {
-                new() { PrototypeId = "MobVulpkanin" },
-                new() { PrototypeId = "WeaponRifleLecter" }
-            }
-        });
-
         storage.CreateDir(_palettesDir);
         storage.CreateDir(_entityPalettesDir);
         // var palettesDir = storage.OpenSubdirectory(_palettesDir);
@@ -131,22 +115,17 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         var hasEntries = _selectedPalette?.Entries.Count > 0;
 
         _window.DeletePaletteButton.Disabled = !hasPalette;
+        _window.RenamePaletteButton.Disabled = !hasPalette;
         _window.ExportButton.Disabled = !hasPalette;
         _window.AddEntryButton.Disabled = !hasPalette;
         _window.PickEntryButton.Disabled = !hasPalette;
         _window.RemoveEntryButton.Disabled = !hasPalette || !hasEntries;
     }
 
-    private void CreatePalette()
-    {
-        throw new NotImplementedException();
-    }
-
-    private void SavePalette(EntityPalette palette)
+    private void SavePaletteToFile(EntityPalette palette)
     {
         var storage = _resourceManager.UserData;
         var entityPalettesDir = storage.OpenSubdirectory(_entityPalettesDir);
-
 
         try
         {
@@ -155,7 +134,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
 
             yamlStream.Add(new YamlDocument(rootNode));
 
-            using var stream = entityPalettesDir.Open(new ResPath($"{palette.Id}.yaml"), FileMode.Create, FileAccess.Write, FileShare.None);
+            using var stream = entityPalettesDir.Open(new ResPath($"/{palette.Id}.yaml"), FileMode.Create, FileAccess.Write, FileShare.None);
             using StreamWriter writer = new(stream);
 
             yamlStream.Save(writer, false);
@@ -163,6 +142,20 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         catch (Exception e)
         {
             _logger.Error($"Failed to save entity palette {palette.Name} - {palette.Id}: {e}");
+        }
+    }
+
+    private void DeletePaletteFile(EntityPalette palette)
+    {
+        var storage = _resourceManager.UserData;
+        var entityPalettesDir = storage.OpenSubdirectory(_entityPalettesDir);
+        try
+        {
+            entityPalettesDir.Delete(new ResPath($"/{palette.Id}.yaml"));
+        }
+        catch (Exception e)
+        {
+            _logger.Error($"Failed to delete entity palette {palette.Name} - {palette.Id}: {e}");
         }
     }
 
@@ -186,6 +179,20 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         UpdateEntityDirectionLabel();
     }
 
+    private void ClearSelection(object? sender, EventArgs e)
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        if (_window.SelectedEntryButton is not null)
+        {
+            _window.SelectedEntryButton.ActualButton.Pressed = false;
+            _window.SelectedEntryButton = null;
+        }
+
+        _window.EraseButton.Pressed = false;
+    }
+
     private void EnsureWindow()
     {
         if (_window is { Disposed: false })
@@ -193,12 +200,146 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
 
         _window = UIManager.CreateWindow<EntityPaletteWindow>();
 
+        _window.EraseButton.Pressed = _placement.Eraser;
+        _window.ReplaceButton.Pressed = _placement.Replacement;
+        _window.EraseButton.OnToggled += SetEraseMode;
+        _window.ReplaceButton.OnToggled += SetReplaceMode;
         _window.OnPaletteSelected += SelectPalette;
         _window.OnPrototypeToggled += TogglePrototype;
         _window.OnPrototypeSelected += SelectPrototype;
+        _window.OnPrototypeDeselected += () => _placement.Clear();
         _window.SearchBar.OnTextChanged += OnEntitySearchChanged;
         _window.AddEntryButton.OnToggled += TogglePrototypeSelection;
+        _window.RemoveEntryButton.OnPressed += RemoveEntryFromPalette;
+        _window.CreatePaletteButton.OnPressed += OnCreatePalettePressed;
+        _window.RenamePaletteButton.OnPressed += OnRenamePalettePressed;
+        _window.DeletePaletteButton.OnPressed += DeletePalette;
         _window.SetPalettes(_palettes);
+    }
+
+    private void RemoveEntryFromPalette(ButtonEventArgs args)
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        if (_window.SelectedEntryButton != null)
+        {
+            RemoveEntryFromPalette(_window.SelectedEntryButton.Prototype);
+            _window.SelectedEntryButton = null;
+        }
+    }
+
+    private void SetEraseMode(ButtonToggledEventArgs args)
+    {
+        _placement.Clear();
+
+        bool toggleNeeded = args.Pressed ^ _placement.Eraser;
+
+        if (toggleNeeded)
+            _placement.ToggleEraser();
+
+        args.Button.Pressed = _placement.Eraser;
+    }
+
+    private void SetReplaceMode(ButtonToggledEventArgs args)
+    {
+        _placement.Clear();
+
+        if (args.Pressed)
+            _placement.Replacement = true;
+
+        args.Button.Pressed = _placement.Replacement;
+    }
+
+    private void OnCreatePalettePressed(BaseButton.ButtonEventArgs args)
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        var dialog = UIManager.CreateWindow<TextInputDialog>();
+
+        dialog.OnConfirmed += CreatePalette;
+
+        dialog.ShowDialog(
+            _loc.GetString("entity-palette-name-title")
+            );
+    }
+
+    private void CreatePalette(string name)
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        var palette = new EntityPalette
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Name = name,
+            Entries = new()
+        };
+
+        _palettes.Add(palette);
+        _selectedPalette = palette;
+        SavePaletteToFile(palette);
+        _window.SetPalettes(_palettes, palette);
+        SelectPalette(palette);
+    }
+
+    private void OnRenamePalettePressed(BaseButton.ButtonEventArgs args)
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        var dialog = UIManager.CreateWindow<TextInputDialog>();
+
+        dialog.OnConfirmed += RenamePalette;
+
+        dialog.ShowDialog(
+            _loc.GetString("entity-palette-name-title"),
+            _selectedPalette?.Name ?? string.Empty
+            );
+    }
+
+    private void RenamePalette(string name)
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        if (_selectedPalette == null)
+            return;
+
+        _selectedPalette.Name = name;
+        SavePaletteToFile(_selectedPalette);
+        _window.SetPalettes(_palettes, _selectedPalette);
+    }
+
+    private void DeletePalette(BaseButton.ButtonEventArgs args)
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        if (_selectedPalette == null)
+            return;
+
+        _palettes.Remove(_selectedPalette);
+
+        DeletePaletteFile(_selectedPalette);
+
+        _selectedPalette = null;
+        _window.SetPalettes(_palettes);
+        _window.ClearProtottypesMenu();
+    }
+
+    private void RemoveEntryFromPalette(EntityPrototype prototype)
+    {
+        if(_window == null || _window.Disposed)
+            return;
+
+        if (_selectedPalette == null)
+            return;
+
+        _selectedPalette.Entries.RemoveAll(e => e.PrototypeId == prototype.ID);
+        SavePaletteToFile(_selectedPalette);
+        UpdatePrototypeMenu();
     }
 
     private void SelectPrototype(EntityPrototype prototype)
@@ -256,6 +397,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         else
         {
             _window?.SetEntries(GetPrototypes(_window.SearchBar.Text, palette.Entries));
+            SavePaletteToFile(palette);
         }
 
         UpdateButtonStates();
@@ -332,11 +474,13 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
     public void OnSystemLoaded(PlacementSystem system)
     {
         system.DirectionChanged += OnDirectionChanged;
+        system.PlacementChanged += ClearSelection;
     }
 
     public void OnSystemUnloaded(PlacementSystem system)
     {
         system.DirectionChanged -= OnDirectionChanged;
+        system.PlacementChanged += ClearSelection;
     }
 }
 
@@ -344,7 +488,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
 public sealed partial class EntityPalette
 {
     [DataField("id", required: true)]
-    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
     [DataField("name", required: true)]
     public string Name { get; set; } = string.Empty;

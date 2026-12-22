@@ -8,6 +8,7 @@ entity-palette-rename = Rename
 entity-palette-delete = Delete palette
 entity-palette-import = Import
 entity-palette-export = Export
+entity-palette-name-title = Enter Palette Name
 
 # Entry management
 entity-palette-add = Add...
