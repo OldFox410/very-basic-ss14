@@ -17,6 +17,7 @@ using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Utility;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using YamlDotNet.RepresentationModel;
 using static Robust.Client.UserInterface.Controls.BaseButton;
 using static Robust.Client.UserInterface.Controls.LineEdit;
@@ -36,6 +37,9 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
     private ResPath _entityPalettesDir = new("/MappingPalette/EntityPalettes");
     private ResPath _palettesDir = new("/MappingPalette");
 
+
+    [Dependency]
+    private IFileDialogManager _dialogManager = default!;
     [UISystemDependency]
     private PlacementSystem _placement = default!;
     [UISystemDependency]
@@ -218,7 +222,77 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         _window.RenamePaletteButton.OnPressed += OnRenamePalettePressed;
         _window.DeletePaletteButton.OnPressed += DeletePalette;
         _window.PickEntryButton.OnToggled += TogglePickMode;
+        _window.ImportButton.OnPressed += _ => ImportPalette();
+        _window.ExportButton.OnPressed += _ => ExportPalette();
         _window.SetPalettes(_palettes);
+    }
+
+    private async Task ImportPalette()
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        await using var file =
+            await _dialogManager.OpenFile(
+                new FileDialogFilters(
+                    new FileDialogFilters.Group("yml"),
+                    new FileDialogFilters.Group("*")
+                    ),
+                FileAccess.Read);
+
+        if (file == null)
+            return;
+
+        YamlStream yaml = new YamlStream();
+        try
+        {
+            var reader = new StreamReader(file);
+            yaml.Load(reader);
+
+            var palette = _serializationManager.Read<EntityPalette>(yaml.Documents[0].RootNode.ToDataNode(), notNullableOverride: true);
+
+            _palettes.Add(palette);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"Error when importing palette: {ex}");
+        }
+
+        _window.SetPalettes(_palettes);
+    }
+
+    private async Task ExportPalette()
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        if (_selectedPalette == null)
+            return;
+
+        var file = await _dialogManager.SaveFile(
+            new FileDialogFilters(
+                new FileDialogFilters.Group("yml"),
+                new FileDialogFilters.Group("*")
+                ));
+
+        if (file == null)
+            return;
+
+        var yamlStream = new YamlStream();
+        try
+        {
+            var rootNode = _serializationManager.WriteValue(_selectedPalette!, notNullableOverride: true).ToYamlNode();
+
+            yamlStream.Add(new YamlDocument(rootNode));
+
+            using StreamWriter writer = new(file.Value.fileStream);
+
+            yamlStream.Save(writer, false);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"Error when exporting palette: {ex}");
+        }
     }
 
     private void TogglePickMode(ButtonToggledEventArgs args)

@@ -54,6 +54,7 @@
             <!-- Serialization -->
             <BoxContainer Orientation="Horizontal">
                 <Button Name="ImportButton"
+                        Access="Public"
                         Text="{Loc entity-palette-import}"
                         HorizontalExpand="True"/>
 
