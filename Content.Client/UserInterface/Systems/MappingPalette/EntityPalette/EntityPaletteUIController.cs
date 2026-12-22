@@ -1,4 +1,5 @@
 using Content.Client.Chemistry.UI;
+using Content.Client.Mapping;
 using Content.Client.Stylesheets.Palette;
 using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.MappingPalette.EntityPalette.Windows;
@@ -22,7 +23,7 @@ using static Robust.Client.UserInterface.Controls.LineEdit;
 
 namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
 
-public sealed partial class EntityPaletteUIController : UIController, IOnSystemChanged<PlacementSystem>
+public sealed partial class EntityPaletteUIController : UIController, IOnSystemChanged<PlacementSystem>, IOnSystemChanged<MappingPickerSystem>
 {
     private EntityPaletteWindow? _window;
 
@@ -37,6 +38,8 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
 
     [UISystemDependency]
     private PlacementSystem _placement = default!;
+    [UISystemDependency]
+    private MappingPickerSystem _mappingPicker = default!;
     [Dependency]
     private ILogManager _logManager = default!;
     [Dependency]
@@ -214,7 +217,42 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         _window.CreatePaletteButton.OnPressed += OnCreatePalettePressed;
         _window.RenamePaletteButton.OnPressed += OnRenamePalettePressed;
         _window.DeletePaletteButton.OnPressed += DeletePalette;
+        _window.PickEntryButton.OnToggled += TogglePickMode;
         _window.SetPalettes(_palettes);
+    }
+
+    private void TogglePickMode(ButtonToggledEventArgs args)
+    {
+        if (args.Pressed)
+            StartPicking();
+        else
+            StopPicking();
+    }
+
+    private void StartPicking()
+    {
+        _mappingPicker.Activate();
+        _mappingPicker.OnPrototypeSelected += Pick;
+    }
+
+    private void Pick(EntityPrototype prototype)
+    {
+        if (_selectedPalette == null)
+            return;
+
+        if (!_selectedPalette.Entries.Select(e => e.PrototypeId).Contains(prototype.ID))
+            _selectedPalette.Entries.Add(new() { PrototypeId = prototype.ID });
+
+        SavePaletteToFile(_selectedPalette);
+        UpdatePrototypeMenu();
+    }
+
+    private void StopPicking()
+    {
+        _mappingPicker.OnPrototypeSelected -= Pick;
+
+        if (_mappingPicker.IsActive)
+            _mappingPicker.Deactivate();
     }
 
     private void RemoveEntryFromPalette(ButtonEventArgs args)
@@ -481,6 +519,26 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
     {
         system.DirectionChanged -= OnDirectionChanged;
         system.PlacementChanged += ClearSelection;
+    }
+
+    private void OnPickerActiveChanged(object? sender, EventArgs e)
+    {
+        if (sender is not MappingPickerSystem { } picker)
+            return;
+
+        if (!picker.IsActive)
+            StopPicking();
+    }
+
+    public void OnSystemLoaded(MappingPickerSystem system)
+    {
+        system.OnActiveChanged += OnPickerActiveChanged;
+    }
+
+
+    public void OnSystemUnloaded(MappingPickerSystem system)
+    {
+        system.OnActiveChanged += OnPickerActiveChanged;
     }
 }
 
