@@ -1,0 +1,29 @@
+<controls:TextInputDialog
+    xmlns="https://spacestation14.io"
+    xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+    SetSize="300 100"
+    MinSize="250 100">
+
+    <BoxContainer Orientation="Vertical"
+                  SeparationOverride="8"
+                  HorizontalExpand="True"
+                  VerticalExpand="True">
+
+        <LineEdit Name="Input"
+          HorizontalExpand="True"
+          SelectAllOnFocus="True"/>
+
+        <BoxContainer Orientation="Horizontal"
+                      SeparationOverride="5">
+
+            <Button Name="ConfirmButton"
+                    Text="{Loc text-input-dialog-confirm}"
+                    HorizontalExpand="True"/>
+
+            <Button Name="CancelButton"
+                    Text="{Loc text-input-dialog-cancel}"
+                    HorizontalExpand="True"/>
+
+        </BoxContainer>
+    </BoxContainer>
+</controls:TextInputDialog>
