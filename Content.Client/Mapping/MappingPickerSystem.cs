@@ -1,5 +1,6 @@
 using Robust.Client.GameObjects;
 using Robust.Client.Input;
+using Robust.Client.Placement;
 using Robust.Shared.Input;
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Prototypes;
@@ -67,11 +68,11 @@ public sealed partial class MappingPickerSystem : EntitySystem
 
                     return true;
                 }, true))
-            .Bind(EngineKeyFunctions.EditorCancelPlace, InputCmdHandler.FromDelegate(session =>
+            .BindBefore(EngineKeyFunctions.EditorCancelPlace, InputCmdHandler.FromDelegate(session =>
             {
                 if (IsActive)
                     IsActive = false;
-            }))
+            }, outsidePrediction: true), typeof(PlacementSystem))
             .Register<MappingPickerSystem>();
     }
 

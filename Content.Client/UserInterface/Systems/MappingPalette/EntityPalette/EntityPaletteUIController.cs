@@ -231,6 +231,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
 
     private void StartPicking()
     {
+        _placement.Clear();
         _mappingPicker.Activate();
         _mappingPicker.OnPrototypeSelected += Pick;
     }
@@ -281,12 +282,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
 
     private void SetReplaceMode(ButtonToggledEventArgs args)
     {
-        _placement.Clear();
-
-        if (args.Pressed)
-            _placement.Replacement = true;
-
-        args.Button.Pressed = _placement.Replacement;
+        _placement.Replacement = args.Pressed;
     }
 
     private void OnCreatePalettePressed(BaseButton.ButtonEventArgs args)
@@ -527,7 +523,10 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
             return;
 
         if (!picker.IsActive)
+        {
             StopPicking();
+            _window.PickEntryButton.Pressed = false;
+        }
     }
 
     public void OnSystemLoaded(MappingPickerSystem system)
