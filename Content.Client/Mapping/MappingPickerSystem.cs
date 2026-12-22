@@ -72,7 +72,7 @@ public sealed partial class MappingPickerSystem : EntitySystem
             {
                 if (IsActive)
                     IsActive = false;
-            }, outsidePrediction: true), typeof(PlacementSystem))
+            }, handle: false), typeof(PlacementSystem))
             .Register<MappingPickerSystem>();
     }
 

@@ -9,6 +9,8 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
+using Robust.Shared;
+using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Enums;
 using Robust.Shared.Prototypes;
@@ -37,7 +39,8 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
     private ResPath _entityPalettesDir = new("/MappingPalette/EntityPalettes");
     private ResPath _palettesDir = new("/MappingPalette");
 
-
+    [Dependency]
+    private IConfigurationManager _cfg = default!;
     [Dependency]
     private IFileDialogManager _dialogManager = default!;
     [UISystemDependency]
@@ -224,7 +227,32 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         _window.PickEntryButton.OnToggled += TogglePickMode;
         _window.ImportButton.OnPressed += _ => ImportPalette();
         _window.ExportButton.OnPressed += _ => ExportPalette();
+        _window.OverrideMenu.OnItemSelected += SelectOverrideMode;
         _window.SetPalettes(_palettes);
+    }
+
+    private void SelectOverrideMode(OptionButton.ItemSelectedEventArgs args)
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        _window.OverrideMenu.SelectId(args.Id);
+        _cfg.SetCVar(CVars.EntitySpawnOverrideMode, args.Id);
+        _cfg.SaveToFile();
+
+        if(_placement.CurrentMode != null)
+        {
+            var placementInfo = new PlacementInformation()
+            {
+                PlacementOption = _placement.AllModeNames[args.Id],
+                EntityType = _placement.CurrentPermission!.EntityType,
+                Range = 2,
+                IsTile = _placement.CurrentPermission.IsTile
+            };
+
+            _placement.Clear();
+            _placement.BeginPlacing(placementInfo);
+        }
     }
 
     private async Task ImportPalette()
@@ -243,22 +271,25 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         if (file == null)
             return;
 
+        EntityPalette? palette = null;
         YamlStream yaml = new YamlStream();
         try
         {
             var reader = new StreamReader(file);
             yaml.Load(reader);
 
-            var palette = _serializationManager.Read<EntityPalette>(yaml.Documents[0].RootNode.ToDataNode(), notNullableOverride: true);
+            palette = _serializationManager.Read<EntityPalette>(yaml.Documents[0].RootNode.ToDataNode(), notNullableOverride: true);
 
             _palettes.Add(palette);
+            _window.SetPalettes(_palettes);
         }
         catch (Exception ex)
         {
             _logger.Error($"Error when importing palette: {ex}");
         }
 
-        _window.SetPalettes(_palettes);
+        if(palette != null)
+            SavePaletteToFile(palette);
     }
 
     private async Task ExportPalette()
@@ -452,9 +483,15 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
 
     private void SelectPrototype(EntityPrototype prototype)
     {
+        if (_window == null || _window.Disposed)
+            return;
+
+        var overrideMode = _placement.AllModeNames[_window.OverrideMenu.SelectedId];
+
         var spawnableObject = new PlacementInformation()
         {
-            PlacementOption = prototype.PlacementMode,
+            PlacementOption = overrideMode != PlacementSystem.DefaultModeName
+                                ? overrideMode : prototype.PlacementMode,
             EntityType = prototype.ID,
             Range = 2,
             IsTile = false
