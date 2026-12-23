@@ -121,12 +121,6 @@
                         ToggleMode="True"
                         Disabled="True"/>
 
-                <!-- <Button Name="EditEntryButton"
-                        Access="Public"
-                        Text="{Loc entity-palette-edit}"
-                        HorizontalExpand="True"
-                        Disabled="True"/> -->
-
                 <Button Name="RemoveEntryButton"
                         Access="Public"
                         Text="{Loc entity-palette-remove}"
