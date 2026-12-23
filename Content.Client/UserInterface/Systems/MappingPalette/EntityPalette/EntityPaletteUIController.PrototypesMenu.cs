@@ -34,6 +34,7 @@ public partial class EntityPaletteUIController
                 break;
         }
 
+        UpdatePaletteMenu(false);
         UpdatePrototypeMenu(mode);
     }
 

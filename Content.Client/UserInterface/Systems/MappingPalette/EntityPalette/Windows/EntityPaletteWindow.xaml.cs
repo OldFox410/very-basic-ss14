@@ -21,7 +21,6 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
     public event Action<EntityPalette>? OnPaletteSelected;
     public event Action<EntityPrototype, bool>? OnPrototypeToggled;
     public event Action<EntityPrototype, bool>? OnPrototypeSelected;
-    public event Action? OnPrototypeDeselected;
 
     public EntitySpawnButton? SelectedEntryButton { get; set; }
 
@@ -78,13 +77,12 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
 
             button.ActualButton.OnPressed += _ =>
             {
-                if (SelectedEntryButton != null)
+                if (SelectedEntryButton != null && SelectedEntryButton != button)
                     SelectedEntryButton.ActualButton.Pressed = false;
-                if (SelectedEntryButton != button)
-                    OnPrototypeSelected?.Invoke(prototype, button.ActualButton.Pressed);
-                else
-                    OnPrototypeDeselected?.Invoke();
+
                 SelectedEntryButton = button;
+
+                OnPrototypeSelected?.Invoke(prototype, button.ActualButton.Pressed);
             };
 
             return button;

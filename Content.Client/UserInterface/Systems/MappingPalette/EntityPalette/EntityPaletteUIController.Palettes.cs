@@ -8,13 +8,14 @@ namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
 
 public partial class EntityPaletteUIController
 {
-    private void UpdatePaletteMenu()
+    private void UpdatePaletteMenu(bool recursive = true)
     {
         if (_window == null || _window.Disposed)
             return;
 
-        _window.SetPalettes(_palettes, _selectedPalette, _currentState.Any(PaletteUIState.ImExpoting));
-        UpdatePrototypeMenu();
+        _window.SetPalettes(_palettes, _selectedPalette, _currentState.Any(PaletteUIState.ImExpoting | PaletteUIState.Selecting));
+        if(recursive)
+            UpdatePrototypeMenu();
         UpdateButtonStates();
     }
 

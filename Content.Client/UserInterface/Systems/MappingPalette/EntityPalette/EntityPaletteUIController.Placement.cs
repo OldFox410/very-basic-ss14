@@ -9,7 +9,6 @@ namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
 
 public partial class EntityPaletteUIController
 {
-
     private void SelectOverrideMode(OptionButton.ItemSelectedEventArgs args)
     {
         if (_window == null || _window.Disposed)
@@ -95,6 +94,7 @@ public partial class EntityPaletteUIController
             IsTile = false
         };
 
+        _currentState = PaletteUIState.Default;
         _placement.BeginPlacing(spawnableObject);
         currentStateProxy = PaletteUIState.Placing;
     }

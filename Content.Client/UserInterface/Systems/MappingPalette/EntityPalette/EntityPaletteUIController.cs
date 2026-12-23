@@ -53,6 +53,8 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
             currentState |= PaletteUIState.PaletteSelected;
         if (_selectedPalette?.Entries.Count > 0)
             currentState |= PaletteUIState.PaletteHasEntries;
+        if (_window.SelectedEntryButton != null)
+            currentState |= PaletteUIState.EntrySelected;
 
         // Palette management
         _window.CreatePaletteButton.Disabled = !currentState.All(PaletteUIState.Default);
@@ -69,7 +71,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         _window.PickEntryButton.Disabled = !(currentState.Any(PaletteUIState.Default | PaletteUIState.Picking)
                                           && currentState.All(PaletteUIState.PaletteSelected));
         _window.RemoveEntryButton.Disabled = !(currentState.Any(PaletteUIState.Placing)
-                                            && currentState.All(PaletteUIState.PaletteSelected));
+                                            && currentState.All(PaletteUIState.PaletteSelected | PaletteUIState.EntrySelected));
 
         // Placement
         _window.EraseButton.Disabled = !(currentState.Any(PaletteUIState.Placing | PaletteUIState.Default));
@@ -105,7 +107,6 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         // Prototype placing
         _window.SearchBar.OnTextChanged += OnEntitySearchChanged;
         _window.OnPrototypeSelected += OnPrototypeSelected;
-        _window.OnPrototypeDeselected += () => _placement.Clear();
 
         // Palette filling
         _window.OnPrototypeToggled += TogglePrototypeSelection;
@@ -139,6 +140,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         else
         {
             _window.Open();
+            UpdatePaletteMenu();
             UpdateEntityDirectionLabel();
         }
     }
@@ -208,8 +210,9 @@ public enum PaletteUIState : uint
     PaletteChanging = 0b_0010_0000,
     PaletteSelected = 0b_0100_0000,
     PaletteHasEntries = 0b_1100_0000,
-    PrototypesEnabledAt = Default | Placing | Picking | Selecting,
-    PrototypesDisabledAt = ImExpoting
+    EntrySelected = 0b_0001_0000_0000,
+    PrototypesMenuEnabledAt = Default | Placing | Picking | Selecting,
+    PrototypesMenuDisabledAt = ImExpoting
 }
 
 public static class GlobalModeExtensions
