@@ -13,8 +13,8 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
-        _window.SetPalettes(_palettes, _selectedPalette, _currentState.Any(PaletteUIState.ImExpoting | PaletteUIState.Selecting));
-        if(recursive)
+        _window.SetPalettes(_palettes, _selectedPalette, _currentState.Any(PaletteUIState.ImExpoting | PaletteUIState.Selecting | PaletteUIState.PaletteChanging));
+        if (recursive)
             UpdatePrototypeMenu();
         UpdateButtonStates();
     }
@@ -39,8 +39,13 @@ public partial class EntityPaletteUIController
         var dialog = UIManager.CreateWindow<TextInputDialog>();
 
         dialog.OnConfirmed += CreatePalette;
-        dialog.OnClose += () => currentStateProxy = PaletteUIState.Default;
+        dialog.OnClose += () =>
+        {
+            currentStateProxy = PaletteUIState.Default;
+            UpdatePaletteMenu();
+        };
 
+        UpdatePaletteMenu();
         dialog.ShowDialog(
             _loc.GetString("entity-palette-name-title")
             );
@@ -78,8 +83,13 @@ public partial class EntityPaletteUIController
         var dialog = UIManager.CreateWindow<TextInputDialog>();
 
         dialog.OnConfirmed += RenamePalette;
-        dialog.OnClose += () => currentStateProxy = PaletteUIState.Default;
+        dialog.OnClose += () =>
+        {
+            currentStateProxy = PaletteUIState.Default;
+            UpdatePaletteMenu();
+        };
 
+        UpdatePaletteMenu();
         dialog.ShowDialog(
             _loc.GetString("entity-palette-name-title"),
             _selectedPalette?.Name ?? string.Empty

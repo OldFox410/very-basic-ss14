@@ -125,9 +125,15 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
             UpdatePrototypeMenu();
         };
 
+        _window.OnClose += OnClose;
+
         _window.SetPalettes(_palettes);
     }
 
+    private void OnClose()
+    {
+        StopPicking();
+    }
 
     public void ToggleWindow()
     {
@@ -140,6 +146,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         else
         {
             _window.Open();
+            currentStateProxy = PaletteUIState.Default;
             UpdatePaletteMenu();
             UpdateEntityDirectionLabel();
         }
