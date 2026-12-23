@@ -42,6 +42,8 @@ public partial class EntityPaletteUIController
     {
         if (!mode.HasValue)
             mode = _currentPrototypeMenuMode;
+        else
+            _currentPrototypeMenuMode = mode.Value;
 
         if (_window == null || _window.Disposed)
             return;
