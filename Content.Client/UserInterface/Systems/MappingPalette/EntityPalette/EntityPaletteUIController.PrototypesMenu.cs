@@ -108,7 +108,7 @@ public partial class EntityPaletteUIController
             _window.SelectedEntryButton = null;
         }
 
-        StopPlacing();
+        StopPlacing(andClear: true);
     }
 
     private void RemoveEntryFromPalette(EntityPrototype prototype)
