@@ -92,6 +92,7 @@
                           PlaceHolder="{Loc window-search-bar-placeholder}"/>
 
                 <Button Name="ClearButton"
+                        Access="Public"
                         Disabled="True"
                         Text="{Loc window-clear-button}"/>
             </BoxContainer>

@@ -20,7 +20,7 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
 
     public event Action<EntityPalette>? OnPaletteSelected;
     public event Action<EntityPrototype, bool>? OnPrototypeToggled;
-    public event Action<EntityPrototype>? OnPrototypeSelected;
+    public event Action<EntityPrototype, bool>? OnPrototypeSelected;
     public event Action? OnPrototypeDeselected;
 
     public EntitySpawnButton? SelectedEntryButton { get; set; }
@@ -30,19 +30,18 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
         RobustXamlLoader.Load(this);
         IoCManager.InjectDependencies(this);
 
-        TogglePalettesButton.OnToggled += args =>
-        {
-            PaletteSidebar.Visible = args.Pressed;
-        };
+        TogglePalettesButton.OnToggled += args => PaletteSidebar.Visible = args.Pressed;
+        SearchBar.OnTextChanged += args => ClearButton.Disabled = string.IsNullOrEmpty(args.Text);
 
         var modes = PlacementSystem.GetAllModeNames(_reflection);
-        for(int i = 0; i < modes.Length; i++)
+
+        for (int i = 0; i < modes.Length; i++)
         {
             OverrideMenu.AddItem(modes[i], i);
         }
     }
 
-    public void SetPalettes(IEnumerable<EntityPalette> palettes, EntityPalette? selected = null)
+    public void SetPalettes(IEnumerable<EntityPalette> palettes, EntityPalette? selected = null, bool disabled = false)
     {
         PaletteList.RemoveAllChildren();
         var group = new ButtonGroup();
@@ -54,6 +53,7 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
                 Text = palette.Name,
                 ToggleMode = true,
                 Group = group,
+                Disabled = disabled,
                 HorizontalExpand = true
             };
 
@@ -69,19 +69,19 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
         }
     }
 
-    public void SetEntries(IEnumerable<PrototypeWithModifiers> containers)
+    public void SetEntries(IEnumerable<PrototypeWithModifiers> containers, bool disabled = false)
     {
         EntryList.SetItems(containers, container =>
         {
             var prototype = container.Prototype;
-            var button = CreatePrototypeButton(prototype);
+            var button = CreatePrototypeButton(prototype, disabled);
 
             button.ActualButton.OnPressed += _ =>
             {
                 if (SelectedEntryButton != null)
                     SelectedEntryButton.ActualButton.Pressed = false;
                 if (SelectedEntryButton != button)
-                    OnPrototypeSelected?.Invoke(prototype);
+                    OnPrototypeSelected?.Invoke(prototype, button.ActualButton.Pressed);
                 else
                     OnPrototypeDeselected?.Invoke();
                 SelectedEntryButton = button;
@@ -93,13 +93,14 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
 
     public void SetPrototypes(
         IEnumerable<EntityPrototype> prototypes,
-        IEnumerable<EntProtoId> selectedProtos)
+        IEnumerable<EntProtoId> selectedProtos,
+        bool disabled = false)
     {
         var selected = selectedProtos.ToHashSet();
 
         EntryList.SetItems(prototypes, prototype =>
         {
-            var button = CreatePrototypeButton(prototype);
+            var button = CreatePrototypeButton(prototype, disabled);
             button.ActualButton.Pressed = selected.Contains(prototype.ID);
 
             button.ActualButton.OnToggled += _ =>
@@ -118,7 +119,7 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
         });
     }
 
-    private EntitySpawnButton CreatePrototypeButton(EntityPrototype prototype)
+    private EntitySpawnButton CreatePrototypeButton(EntityPrototype prototype, bool disabled)
     {
         var button = new EntitySpawnButton()
         {
@@ -138,6 +139,8 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
 
         var rect = button.EntityTextureRects;
         rect.SetPrototype(prototype.ID);
+
+        button.ActualButton.Disabled = disabled;
 
         return button;
     }
