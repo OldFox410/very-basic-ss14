@@ -70,7 +70,16 @@ public partial class EntityPaletteUIController
 
         var entityPalettesDir = storage.OpenSubdirectory(_entityPalettesDir);
 
-        var (files, _) = entityPalettesDir.Find("*.yaml");
+        IEnumerable<ResPath>? files = null;
+
+        try
+        {
+            (files, _) = entityPalettesDir.Find("*.yaml");
+        }
+        catch (NotImplementedException) // TODO: VirtualWritableDirProvider.Find is not Implemented, don't blame me. c2ebe0e4
+        {
+            files = new List<ResPath>();
+        }
 
         if (files.Count() == 0)
             FirstLoadPalettes(storage);
