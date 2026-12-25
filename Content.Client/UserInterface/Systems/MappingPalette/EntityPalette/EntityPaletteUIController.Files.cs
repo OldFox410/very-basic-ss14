@@ -13,8 +13,8 @@ namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
 public partial class EntityPaletteUIController
 {
 
-    private ResPath _entityPalettesDir = new("/MappingPalette/EntityPalettes");
-    private ResPath _palettesDir = new("/MappingPalette");
+    private readonly ResPath _entityPalettesDir = new("/MappingPalette/EntityPalettes");
+    private readonly ResPath _palettesDir = new("/MappingPalette");
 
     [Dependency]
     private IFileDialogManager _dialogManager = default!;
@@ -29,6 +29,9 @@ public partial class EntityPaletteUIController
 
         YamlStream yaml = new YamlStream();
         yaml.Load(reader);
+
+        if (!yaml.Documents.Any())
+            throw new InvalidDataException("Palette was empty.");
 
         var result = _serializationManager.Read<EntityPalette>(yaml.Documents[0].RootNode.ToDataNode(), notNullableOverride: true);
 
@@ -50,6 +53,7 @@ public partial class EntityPaletteUIController
 
     private void FirstLoadPalettes(IWritableDirProvider storage)
     {
+        // TODO: Implement default palettes
         storage.CreateDir(_palettesDir);
         storage.CreateDir(_entityPalettesDir);
         // var palettesDir = storage.OpenSubdirectory(_palettesDir);
@@ -81,9 +85,6 @@ public partial class EntityPaletteUIController
             files = new List<ResPath>();
         }
 
-        if (files.Count() == 0)
-            FirstLoadPalettes(storage);
-
         foreach (var file in files)
         {
             try
@@ -110,12 +111,14 @@ public partial class EntityPaletteUIController
 
         try
         {
+            // TODO: Implement atomic palette saving
             using var stream = entityPalettesDir.Open(new ResPath($"/{palette.Id}.yaml"), FileMode.Create, FileAccess.Write, FileShare.None);
             WritePaletteToStream(stream, palette);
         }
         catch (Exception e)
         {
             _logger.Error($"Failed to save entity palette {palette.Name} - {palette.Id}: {e}");
+            throw;
         }
     }
 
@@ -130,6 +133,7 @@ public partial class EntityPaletteUIController
         catch (Exception e)
         {
             _logger.Error($"Failed to delete entity palette {palette.Name} - {palette.Id}: {e}");
+            throw;
         }
     }
 
@@ -138,10 +142,10 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
-        if (!currentStateProxy.All(PaletteUIState.Default))
+        if (!CurrentState.All(PaletteUIState.Default))
             return;
 
-        currentStateProxy = PaletteUIState.ImExpoting;
+        CurrentState = PaletteUIState.ImExporting;
         UpdatePaletteMenu();
 
         try
@@ -164,7 +168,7 @@ public partial class EntityPaletteUIController
             try
             {
                 palette = ReadPaletteFromStream(file);
-                _window.SetPalettes(_palettes);
+                palette.Id = Guid.NewGuid().ToString("N");
             }
             catch (Exception ex)
             {
@@ -180,7 +184,7 @@ public partial class EntityPaletteUIController
         }
         finally
         {
-            currentStateProxy = PaletteUIState.Default;
+            CurrentState = PaletteUIState.Default;
             UpdatePaletteMenu();
         }
 
@@ -191,10 +195,10 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
-        if (!currentStateProxy.All(PaletteUIState.Default))
+        if (!CurrentState.All(PaletteUIState.Default))
             return;
 
-        currentStateProxy = PaletteUIState.ImExpoting;
+        CurrentState = PaletteUIState.ImExporting;
         UpdatePaletteMenu();
 
         try
@@ -202,21 +206,23 @@ public partial class EntityPaletteUIController
             if (_selectedPalette == null)
                 return;
 
+            var expotingPalette = _selectedPalette;
+
             var file = await _dialogManager.SaveFile(
                 new FileDialogFilters(
                     new FileDialogFilters.Group("yml"),
                     new FileDialogFilters.Group("*")
                     ));
 
-            if (_window == null || _window.Disposed)
-                return;
 
-            if (file == null)
+            await using var stream = file?.fileStream;
+
+            if (stream == null)
                 return;
 
             try
             {
-                WritePaletteToStream(file.Value.fileStream, _selectedPalette);
+                WritePaletteToStream(stream, expotingPalette);
             }
             catch (Exception ex)
             {
@@ -225,7 +231,7 @@ public partial class EntityPaletteUIController
         }
         finally
         {
-            currentStateProxy = PaletteUIState.Default;
+            CurrentState = PaletteUIState.Default;
             UpdatePaletteMenu();
         }
     }

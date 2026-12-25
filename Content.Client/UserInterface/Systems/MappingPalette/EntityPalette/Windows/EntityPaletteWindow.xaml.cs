@@ -143,7 +143,7 @@ public sealed partial class EntityPaletteWindow : DefaultWindow
         return button;
     }
 
-    public void ClearProtottypesMenu()
+    public void ClearPrototypesMenu()
     {
         EntryList.ClearItems();
     }

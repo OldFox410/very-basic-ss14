@@ -1,7 +1,4 @@
 using Content.Client.UserInterface.Controls;
-using System;
-using System.Collections.Generic;
-using System.Text;
 using static Robust.Client.UserInterface.Controls.BaseButton;
 
 namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
@@ -10,10 +7,10 @@ public partial class EntityPaletteUIController
 {
     private void UpdatePaletteMenu(bool recursive = true)
     {
-        if (_window == null || _window.Disposed)
+        if (_window == null || _window.Disposed || !_window.IsOpen)
             return;
 
-        _window.SetPalettes(_palettes, _selectedPalette, _currentState.Any(PaletteUIState.ImExpoting | PaletteUIState.Selecting | PaletteUIState.PaletteChanging));
+        _window.SetPalettes(_palettes, _selectedPalette, _currentState.Any(PaletteUIState.ImExporting | PaletteUIState.Selecting | PaletteUIState.PaletteChanging));
         if (recursive)
             UpdatePrototypeMenu();
         UpdateButtonStates();
@@ -26,22 +23,23 @@ public partial class EntityPaletteUIController
         UpdateButtonStates();
     }
 
+    // TODO: Join with Rename
     private void OnCreatePalettePressed(ButtonEventArgs args)
     {
         if (_window == null || _window.Disposed)
             return;
 
-        if (!currentStateProxy.All(PaletteUIState.Default))
+        if (!CurrentState.All(PaletteUIState.Default))
             return;
 
-        currentStateProxy = PaletteUIState.PaletteChanging;
+        CurrentState = PaletteUIState.PaletteChanging;
 
         var dialog = UIManager.CreateWindow<TextInputDialog>();
 
         dialog.OnConfirmed += CreatePalette;
         dialog.OnClose += () =>
         {
-            currentStateProxy = PaletteUIState.Default;
+            CurrentState = PaletteUIState.Default;
             UpdatePaletteMenu();
         };
 
@@ -58,14 +56,12 @@ public partial class EntityPaletteUIController
 
         var palette = new EntityPalette
         {
-            Id = Guid.NewGuid().ToString("N"),
-            Name = name,
-            Entries = new()
+            Name = name
         };
 
         _palettes.Add(palette);
-        _selectedPalette = palette;
         SavePaletteToUserStorage(palette);
+        _selectedPalette = palette;
 
         UpdatePaletteMenu();
     }
@@ -75,17 +71,17 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
-        if (!currentStateProxy.All(PaletteUIState.Default))
+        if (!CurrentState.All(PaletteUIState.Default))
             return;
 
-        currentStateProxy = PaletteUIState.PaletteChanging;
+        CurrentState = PaletteUIState.PaletteChanging;
 
         var dialog = UIManager.CreateWindow<TextInputDialog>();
 
         dialog.OnConfirmed += RenamePalette;
         dialog.OnClose += () =>
         {
-            currentStateProxy = PaletteUIState.Default;
+            CurrentState = PaletteUIState.Default;
             UpdatePaletteMenu();
         };
 
@@ -101,7 +97,7 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
-        if (_selectedPalette == null)
+        if (_selectedPalette == null || _selectedPalette.Name == name)
             return;
 
         _selectedPalette.Name = name;
@@ -114,15 +110,17 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
+        if (!CurrentState.All(PaletteUIState.Default))
+            return;
+
         if (_selectedPalette == null)
             return;
 
-        _palettes.Remove(_selectedPalette);
-
         DeletePaletteFromUserStorage(_selectedPalette);
+        _palettes.Remove(_selectedPalette);
 
         _selectedPalette = null;
         UpdatePaletteMenu();
-        _window.ClearProtottypesMenu();
+        _window.ClearPrototypesMenu();
     }
 }

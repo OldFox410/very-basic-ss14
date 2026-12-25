@@ -27,10 +27,10 @@ public partial class EntityPaletteUIController
         switch (mode)
         {
             case PrototypeMenuMode.Prototypes:
-                currentStateProxy = PaletteUIState.Selecting;
+                CurrentState = PaletteUIState.Selecting;
                 break;
             case PrototypeMenuMode.Entries:
-                currentStateProxy = PaletteUIState.Default;
+                CurrentState = PaletteUIState.Default;
                 break;
         }
 
@@ -56,7 +56,7 @@ public partial class EntityPaletteUIController
             case PrototypeMenuMode.Entries:
 
                 _window.SetEntries(GetPrototypes(_window.SearchBar.Text, palette.Entries),
-                    !currentStateProxy.Any(
+                    !CurrentState.Any(
                         PaletteUIState.Default
                       | PaletteUIState.Placing
                       | PaletteUIState.Picking));
@@ -70,7 +70,7 @@ public partial class EntityPaletteUIController
                         .Select(c => c.Prototype),
                     palette.Entries
                         .Select(e => e.PrototypeId),
-                    !currentStateProxy.Any(PaletteUIState.Selecting));
+                    !CurrentState.Any(PaletteUIState.Selecting));
 
                 break;
             default:
@@ -102,7 +102,7 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
-        if (!currentStateProxy.All(PaletteUIState.Placing))
+        if (!CurrentState.All(PaletteUIState.Placing))
             return;
 
         if (_window.SelectedEntryButton != null)
@@ -171,7 +171,7 @@ public partial class EntityPaletteUIController
 
     private void StartPicking()
     {
-        if (!currentStateProxy.Any(PaletteUIState.Default | PaletteUIState.Picking))
+        if (!CurrentState.Any(PaletteUIState.Default | PaletteUIState.Picking))
             return;
 
         UpdatePrototypeMenu(PrototypeMenuMode.Entries);
@@ -179,7 +179,7 @@ public partial class EntityPaletteUIController
         _mappingPicker.Activate();
         _mappingPicker.OnPrototypeSelected += Pick;
 
-        currentStateProxy = PaletteUIState.Picking;
+        CurrentState = PaletteUIState.Picking;
     }
 
     private void Pick(EntityPrototype prototype)
@@ -196,7 +196,7 @@ public partial class EntityPaletteUIController
 
     private void StopPicking()
     {
-        if (!currentStateProxy.Any(PaletteUIState.Picking))
+        if (!CurrentState.Any(PaletteUIState.Picking))
             return;
 
         _mappingPicker.OnPrototypeSelected -= Pick;
@@ -205,7 +205,7 @@ public partial class EntityPaletteUIController
         if (_window != null && !_window.Disposed)
             _window.PickEntryButton.Pressed = false;
 
-        currentStateProxy = PaletteUIState.Default;
+        CurrentState = PaletteUIState.Default;
     }
 
     private void OnPickerActiveChanged(object? sender, EventArgs e)
@@ -213,7 +213,7 @@ public partial class EntityPaletteUIController
         if (sender is not MappingPickerSystem { } picker)
             return;
 
-        if (!picker.IsActive && currentStateProxy.Any(PaletteUIState.Picking))
+        if (!picker.IsActive && CurrentState.Any(PaletteUIState.Picking))
         {
             StopPicking();
         }

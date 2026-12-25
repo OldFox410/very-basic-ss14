@@ -9,6 +9,21 @@ namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
 
 public partial class EntityPaletteUIController
 {
+    private bool _suppressPlacementChanged = false;
+
+    private void SuppressPlacementChanged(Action action)
+    {
+        _suppressPlacementChanged = true;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _suppressPlacementChanged = false;
+        }
+    }
+
     private void SelectOverrideMode(OptionButton.ItemSelectedEventArgs args)
     {
         if (_window == null || _window.Disposed)
@@ -18,40 +33,63 @@ public partial class EntityPaletteUIController
         _cfg.SetCVar(CVars.EntitySpawnOverrideMode, args.Id);
         _cfg.SaveToFile();
 
-        if (_placement.CurrentMode != null)
+        if (_placement.CurrentMode != null
+            && _placement.CurrentPermission != null)
         {
+            var overrideMode = _placement.AllModeNames[args.Id];
+            var oldPermission = _placement.CurrentPermission;
+
+            var placementMode = overrideMode == PlacementSystem.DefaultModeName
+                ? _placement.CurrentPrototype?.PlacementMode
+                : overrideMode;
+
+            if (placementMode == null)
+                return;
+
             var placementInfo = new PlacementInformation()
             {
-                PlacementOption = _placement.AllModeNames[args.Id],
-                EntityType = _placement.CurrentPermission!.EntityType,
-                Range = 2,
-                IsTile = _placement.CurrentPermission.IsTile
+                PlacementOption = placementMode,
+                EntityType = oldPermission.EntityType,
+                Range = oldPermission.Range,
+                IsTile = oldPermission.IsTile,
+                MobUid = oldPermission.MobUid,
+                TileType = oldPermission.TileType,
+                Uses = oldPermission.Uses,
+                UseEditorContext = oldPermission.UseEditorContext
             };
 
-            _placement.Clear();
-            _placement.BeginPlacing(placementInfo);
+
+
+            SuppressPlacementChanged(() =>
+            {
+                _placement.Clear();
+                _placement.BeginPlacing(placementInfo);
+            });
         }
     }
 
 
     private void SetEraseMode(ButtonToggledEventArgs args)
     {
-        if (currentStateProxy.Any(PaletteUIState.ImExpoting | PaletteUIState.Selecting))
+        if (CurrentState.Any(PaletteUIState.ImExporting | PaletteUIState.Selecting))
             return;
 
-        if (currentStateProxy.All(PaletteUIState.Picking))
+        if (CurrentState.All(PaletteUIState.Picking))
             StopPicking();
 
-        _placement.Clear();
-
         bool toggleNeeded = args.Pressed ^ _placement.Eraser;
+
+        _placement.Clear();
 
         if (toggleNeeded)
             _placement.ToggleEraser();
 
         args.Button.Pressed = _placement.Eraser;
 
-        currentStateProxy = PaletteUIState.Placing;
+        if (_placement.Eraser)
+            CurrentState = PaletteUIState.Placing;
+        else
+            CurrentState = PaletteUIState.Default;
     }
 
     private void SetReplaceMode(ButtonToggledEventArgs args)
@@ -68,7 +106,7 @@ public partial class EntityPaletteUIController
         }
         else
         {
-            StopPlacing();
+            StopPlacing(true);
         }
     }
 
@@ -77,10 +115,10 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
-        if (currentStateProxy.Any(PaletteUIState.ImExpoting | PaletteUIState.Selecting))
+        if (CurrentState.Any(PaletteUIState.ImExporting | PaletteUIState.Selecting))
             return;
 
-        if (currentStateProxy.All(PaletteUIState.Picking))
+        if (CurrentState.All(PaletteUIState.Picking))
             StopPicking();
 
         var overrideMode = _placement.AllModeNames[_window.OverrideMenu.SelectedId];
@@ -90,18 +128,21 @@ public partial class EntityPaletteUIController
             PlacementOption = overrideMode != PlacementSystem.DefaultModeName
                                 ? overrideMode : prototype.PlacementMode,
             EntityType = prototype.ID,
-            Range = 2,
+            Range = 2, // For some reason EntitySpawningUIController uses it. I have no idea why. I'm afraid to do it differently.
             IsTile = false
         };
 
-        _currentState = PaletteUIState.Default;
-        _placement.BeginPlacing(spawnableObject);
-        currentStateProxy = PaletteUIState.Placing;
+        SuppressPlacementChanged(() =>
+        {
+            _placement.BeginPlacing(spawnableObject);
+        });
+        CurrentState = PaletteUIState.Placing;
     }
 
     private void OnPlacementChanged(object? sender, EventArgs e)
     {
-        StopPlacing();
+        if (!_suppressPlacementChanged)
+            StopPlacing();
     }
 
     private void StopPlacing(bool andClear = false)
@@ -109,7 +150,7 @@ public partial class EntityPaletteUIController
         if (_window == null || _window.Disposed)
             return;
 
-        if (!currentStateProxy.All(PaletteUIState.Placing))
+        if (!CurrentState.All(PaletteUIState.Placing))
             return;
 
 
@@ -122,9 +163,14 @@ public partial class EntityPaletteUIController
         _window.EraseButton.Pressed = false;
 
         if (andClear)
-            _placement.Clear();
+        {
+            SuppressPlacementChanged(() =>
+            {
+                _placement.Clear();
+            });
+        }
 
-        currentStateProxy = PaletteUIState.Default;
+        CurrentState = PaletteUIState.Default;
     }
 
     private void UpdateEntityDirectionLabel()

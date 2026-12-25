@@ -12,7 +12,7 @@ namespace Content.Client.UserInterface.Systems.MappingPalette.EntityPalette;
 public sealed partial class EntityPaletteUIController : UIController, IOnSystemChanged<PlacementSystem>, IOnSystemChanged<MappingPickerSystem>
 {
     private EntityPaletteWindow? _window;
-    private List<EntityPalette> _palettes = new();
+    private readonly List<EntityPalette> _palettes = new();
     private EntityPalette? _selectedPalette;
 
     [Dependency] private ILocalizationManager _loc = default!;
@@ -27,7 +27,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
     private ISawmill _logger = default!;
 
     private PaletteUIState _currentState = PaletteUIState.Default;
-    private PaletteUIState currentStateProxy {
+    private PaletteUIState CurrentState {
         get =>
             _currentState;
         set {
@@ -47,7 +47,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         if (_window == null || _window.Disposed)
             return;
 
-        var currentState = currentStateProxy;
+        var currentState = this.CurrentState;
 
         if (_selectedPalette != null)
             currentState |= PaletteUIState.PaletteSelected;
@@ -146,7 +146,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
         else
         {
             _window.Open();
-            currentStateProxy = PaletteUIState.Default;
+            CurrentState = PaletteUIState.Default;
             UpdatePaletteMenu();
             UpdateEntityDirectionLabel();
         }
@@ -161,7 +161,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
     public void OnSystemUnloaded(PlacementSystem system)
     {
         system.DirectionChanged -= OnDirectionChanged;
-        system.PlacementChanged += OnPlacementChanged;
+        system.PlacementChanged -= OnPlacementChanged;
     }
     public void OnSystemLoaded(MappingPickerSystem system)
     {
@@ -169,7 +169,7 @@ public sealed partial class EntityPaletteUIController : UIController, IOnSystemC
     }
     public void OnSystemUnloaded(MappingPickerSystem system)
     {
-        system.OnActiveChanged += OnPickerActiveChanged;
+        system.OnActiveChanged -= OnPickerActiveChanged;
     }
 }
 
@@ -182,7 +182,7 @@ public sealed partial class EntityPalette
     [DataField("name", required: true)]
     public string Name { get; set; } = string.Empty;
 
-    [DataField("Entries", required: true)]
+    [DataField("entries", required: true)]
     public List<EntityPaletteEntry> Entries { get; set; } = new();
 }
 
@@ -212,17 +212,17 @@ public enum PaletteUIState : uint
     Default = 0b_0000_0001,
     Placing = 0b_0000_0010,
     Picking = 0b_0000_0100,
-    ImExpoting = 0b_0000_1000,
+    ImExporting = 0b_0000_1000,
     Selecting = 0b_0001_0000,
     PaletteChanging = 0b_0010_0000,
     PaletteSelected = 0b_0100_0000,
     PaletteHasEntries = 0b_1100_0000,
     EntrySelected = 0b_0001_0000_0000,
     PrototypesMenuEnabledAt = Default | Placing | Picking | Selecting,
-    PrototypesMenuDisabledAt = ImExpoting
+    PrototypesMenuDisabledAt = ImExporting
 }
 
-public static class GlobalModeExtensions
+public static class PaletteUIStateExtensions
 {
     public static bool All(this PaletteUIState a, PaletteUIState b)
         => (a & b) == b;
